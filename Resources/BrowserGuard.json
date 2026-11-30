@@ -7,7 +7,7 @@
     "Download": false,
     "Print": false,
     "Masking": {
-      "Level": "Mask",
+      "Level": "Full",
       "UseStandardRules": true,
       "Rules": []
     },

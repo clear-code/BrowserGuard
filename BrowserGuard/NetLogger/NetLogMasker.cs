@@ -71,8 +71,8 @@ namespace BrowserGuard.NetLogger
             this.logger = logger;
             config ??= new();
 
-            // Only an explicit Full lowers the protection; a misspelling does not.
-            if (string.Equals(config.Level?.Trim(), "Full", StringComparison.OrdinalIgnoreCase))
+            // Only an explicit Light lowers the protection; a misspelling does not.
+            if (string.Equals(config.Level?.Trim(), "Light", StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }

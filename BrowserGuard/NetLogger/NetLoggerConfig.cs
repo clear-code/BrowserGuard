@@ -26,9 +26,9 @@ namespace BrowserGuard.NetLogger
     // destinations are given the same masked entry.
     internal class NetLogMaskingConfig
     {
-        // "Mask", or "Full" to leave everything but passwords and tokens as it
-        // is. Anything else is read as "Mask".
-        public string Level { get; set; } = "Mask";
+        // "Full", or "Light" to leave everything but passwords and tokens as it
+        // is. Anything else is read as "Full".
+        public string Level { get; set; } = "Full";
         // Card numbers, individual numbers, mail addresses, telephone numbers.
         public bool UseStandardRules { get; set; } = true;
         public NetLogMaskRuleConfig[] Rules { get; set; } = [];

@@ -20,7 +20,7 @@ namespace BrowserGuard.Tests.NetLogger
 {
     public class NetLogMaskerTests
     {
-        static NetLogMasker Masker(string level = "Mask", params NetLogMaskRuleConfig[] rules) =>
+        static NetLogMasker Masker(string level = "Full", params NetLogMaskRuleConfig[] rules) =>
             new(new NetLogMaskingConfig { Level = level, Rules = rules });
 
         static NetLogMaskRuleConfig Rule(string pattern, string scope = "Part") =>
@@ -64,14 +64,14 @@ namespace BrowserGuard.Tests.NetLogger
         [InlineData("taro@example.com", "taro@example.com")]
         [InlineData("EX-123456", "EX-123456")]
         [InlineData("?token=abc", "?token=***")]
-        public void MasksOnlySecretsWhenFull(string text, string expected) =>
-            Assert.Equal(expected, Masker("full", Rule("EX-??????")).Apply(text));
+        public void MasksOnlySecretsWhenLight(string text, string expected) =>
+            Assert.Equal(expected, Masker("light", Rule("EX-??????")).Apply(text));
 
         [Theory]
-        [InlineData("Ful")]
+        [InlineData("Ligh")]
         [InlineData("")]
         [InlineData(null)]
-        public void ReadsAnUnknownLevelAsMask(string? level) =>
+        public void ReadsAnUnknownLevelAsFull(string? level) =>
             Assert.Equal("***", Masker(level!).Apply("taro@example.com"));
 
         [Fact]
@@ -95,15 +95,15 @@ namespace BrowserGuard.Tests.NetLogger
         [InlineData("", "Part", "plain", "plain")]
         public void AppliesTheRulesOfTheOrganisation(
             string pattern, string scope, string text, string expected) =>
-            Assert.Equal(expected, Masker("Mask", Rule(pattern, scope)).Apply(text));
+            Assert.Equal(expected, Masker("Full", Rule(pattern, scope)).Apply(text));
 
         [Fact]
         public void MasksEverythingWhenARuleIsBroken() =>
-            Assert.Equal("***", Masker("Mask", Rule("regex:(")).Apply("plain"));
+            Assert.Equal("***", Masker("Full", Rule("regex:(")).Apply("plain"));
 
         [Fact]
         public void MasksEverythingWhenARuleTakesTooLong() =>
-            Assert.Equal("***", Masker("Mask", Rule("regex:^(a+)+$")).Apply(new string('a', 60) + "!"));
+            Assert.Equal("***", Masker("Full", Rule("regex:^(a+)+$")).Apply(new string('a', 60) + "!"));
 
         [Fact]
         public void CutsWhatIsTooLongToCheck()
@@ -152,11 +152,11 @@ namespace BrowserGuard.Tests.NetLogger
         public void ReadsTheConfiguration()
         {
             var config = ConfigLoader.ParseConf("""
-                {"NetLogger":{"Masking":{"Level":"Full","UseStandardRules":false,
+                {"NetLogger":{"Masking":{"Level":"Light","UseStandardRules":false,
                  "Rules":[{"Pattern":"EX-*","Scope":"Whole"}]}}}
                 """).NetLogger.Masking;
 
-            Assert.Equal("Full", config.Level);
+            Assert.Equal("Light", config.Level);
             Assert.False(config.UseStandardRules);
             Assert.Equal("EX-*", Assert.Single(config.Rules).Pattern);
             Assert.Equal("Whole", config.Rules[0].Scope);
