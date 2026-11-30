@@ -6,6 +6,11 @@
     "Upload": true,
     "Download": true,
     "Print": true,
+    "Masking": {
+      "Level": "Full",
+      "UseStandardRules": true,
+      "Rules": []
+    },
     "LocalFile": {
       "Enabled": true,
       "Directory": "C:\\BrowserGuardTest\\NetLog\\%MACHINENAME%",

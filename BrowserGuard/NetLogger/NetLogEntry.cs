@@ -57,7 +57,8 @@ namespace BrowserGuard.NetLogger
 
         // null when the entry is usable, and `line` holds it. Otherwise the
         // reason it cannot be used.
-        internal static string? Compact(string entry, out string line)
+        internal static string? Compact(
+            string entry, out string line, NetLogMasker? masker = null)
         {
             line = "";
             try
@@ -85,7 +86,15 @@ namespace BrowserGuard.NetLogger
                         {
                             continue;
                         }
-                        property.WriteTo(writer);
+                        if (masker is null ||
+                            property.NameEquals("operation") ||
+                            property.NameEquals("timestamp"))
+                        {
+                            property.WriteTo(writer);
+                            continue;
+                        }
+                        writer.WritePropertyName(property.Name);
+                        WriteMasked(writer, property.Value, masker);
                     }
                     writer.WriteString(HostProperty, NetLogIdentity.Host);
                     writer.WriteString(UserProperty, NetLogIdentity.Account);
@@ -104,6 +113,54 @@ namespace BrowserGuard.NetLogger
             {
                 return $"entry is not valid JSON: {ex.Message}";
             }
+        }
+
+        // Every text is masked, however deep, so that a field added to the
+        // entries later is covered without having to be listed here.
+        private static void WriteMasked(
+            Utf8JsonWriter writer, JsonElement value, NetLogMasker masker)
+        {
+            switch (value.ValueKind)
+            {
+                case JsonValueKind.String:
+                    writer.WriteStringValue(MaskText(value, masker));
+                    break;
+                case JsonValueKind.Object:
+                    writer.WriteStartObject();
+                    foreach (var property in value.EnumerateObject())
+                    {
+                        writer.WritePropertyName(property.Name);
+                        WriteMasked(writer, property.Value, masker);
+                    }
+                    writer.WriteEndObject();
+                    break;
+                case JsonValueKind.Array:
+                    writer.WriteStartArray();
+                    foreach (var item in value.EnumerateArray())
+                    {
+                        WriteMasked(writer, item, masker);
+                    }
+                    writer.WriteEndArray();
+                    break;
+                default:
+                    value.WriteTo(writer);
+                    break;
+            }
+        }
+
+        private static string MaskText(JsonElement value, NetLogMasker masker)
+        {
+            string text;
+            try
+            {
+                text = value.GetString() ?? "";
+            }
+            catch (InvalidOperationException)
+            {
+                // Half of a surrogate pair: it cannot be read, so not checked.
+                return NetLogMasker.Mask;
+            }
+            return masker.Apply(text);
         }
     }
 }

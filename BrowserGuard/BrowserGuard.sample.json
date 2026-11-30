@@ -6,6 +6,11 @@
     "Upload": false,
     "Download": false,
     "Print": false,
+    "Masking": {
+      "Level": "Full",
+      "UseStandardRules": true,
+      "Rules": []
+    },
     "LocalFile": {
       "Enabled": true,
       "Directory": "%LOCALAPPDATA%\\Chronos\\BrowserGuard\\NetLog",

@@ -299,6 +299,58 @@ SetupOutput\ChronosBrowserGuardSetup-<バージョン>.exe /VERYSILENT /TASKS="e
 
 各機能の有効・無効はこのファイルで切り替えます。初期状態ではすべて無効です。
 
+### 監査ログの機密情報の保護 (`NetLogger.Masking`)
+
+監査ログの機密情報は、ファイルへの保存、収集サーバーへの送信、未送信分の保管の**前**に`***` へ置き換えます。
+
+置き換えの規則は 3 つのグループに分かれ、どれを適用するかを `Level` で決めます。
+`Full` はすべてのグループを、`Light` は秘密情報だけを置き換えます。
+
+| グループ | 置き換えるもの | `Full` (既定) | `Light` |
+| --- | --- | --- | --- |
+| 秘密情報 | パスワードやトークンなど、認証に使う値 | ○ | ○ |
+| 標準の規則 | カード番号、マイナンバー、メールアドレス、電話番号 | ○ (`UseStandardRules` が `false` なら ×) | × |
+| 独自の規則 | `Rules` に書いたもの | ○ | × |
+
+秘密情報として置き換えるのは、次の値です (大文字小文字は区別しません)。
+
+| 形式 | 対象 |
+| --- | --- |
+| `名前=値`、`名前:値` | 名前が `password`、`passwd`、`pwd`、`pass`、`secret`、`token`、`api_key`、`access_key`、`client_secret` で終わるもの (`_` は `-` でも、なしでもよい)。`access_token=` のほか、`compass=` のような無関係な名前も対象になる |
+| `--名前 値`、`-名前 値` | 名前が `token`、`password`、`passwd`、`pwd`、`secret`、`api_key`、`access_key`、`client_secret`、`auth` のもの (`_` は同上) |
+| 認証ヘッダー | `Authorization: 値`、`Bearer 値` (`Bearer` だけの場合は値が 8 文字以上のとき) |
+| URL の認証情報 | `://user:値@` の値 |
+
+設定例:
+
+```json
+"Masking": {
+  "Level": "Full",
+  "UseStandardRules": true,
+  "Rules": [
+    { "Pattern": "regex:EX-[0-9]{6}" },
+    { "Pattern": "regex:(?<=[?&](code|sig)=)[^&#]+" },
+    { "Pattern": "*社外秘*", "Scope": "Whole" }
+  ]
+}
+```
+
+| キー | 内容 |
+| --- | --- |
+| `Level` | `Full` (既定) か `Light`。不正な値は `Full` として扱う |
+| `UseStandardRules` | 標準の規則を使うか。既定は `true` |
+| `Rules` | 独自の規則。`Pattern` はワイルドカード (`*`、`?`) か `regex:<正規表現>` (大文字小文字は区別しない)。`Scope` は `Part` (既定) か、ワイルドカードのときだけ使える `Whole` (全体が一致したら全体を置き換える) |
+
+- 対象は `operation`、`timestamp` と、ホストが付ける `host`、`user`、`user_displayName`、`session` を除くすべての文字列です。
+  UploadFileBridge が診断ログ (`BrowserGuard.log`) に書くファイル名と URL にも適用します。
+- `%40` のようにパーセントエンコードされた値も、デコードして検査します。一致した部分だけを特定できない場合は、その文字列全体を置き換えます。
+- `Masking` を省略すると `Full` になります。**既存の設定のままバージョンアップした場合も置き換えが始まります。**
+- 正規表現が不正な場合や、照合が時間切れになった場合は、記録を漏らさないように文字列全体を `***` にします。
+- 8192 文字を超える文字列は切り詰め、末尾を `***` にします。`Level` が `Light` でも同じです。
+- `code=` や `sig=` のように名前から秘密と分からない値は置き換えません。必要なら上の例のように規則を追加してください。
+- 置き換える前の値は残らないため、元に戻せません。すでに書かれたログと、未送信で保管済みの分 (`NetLogPending.jsonl`) には適用されません。
+- UploadFileBridge が保存するファイルの名前と内容には適用されません。
+
 ## ドキュメント
 
 | ファイル | 内容 |
