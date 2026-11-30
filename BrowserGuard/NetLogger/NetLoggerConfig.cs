@@ -17,8 +17,31 @@ namespace BrowserGuard.NetLogger
         public bool Download { get; set; }
         public bool Print { get; set; }
 
+        public NetLogMaskingConfig Masking { get; set; } = new();
         public NetLogFileConfig LocalFile { get; set; } = new();
         public NetLogSenderConfig Sender { get; set; } = new();
+    }
+
+    // What is replaced with *** before an entry is kept or sent. Both
+    // destinations are given the same masked entry.
+    internal class NetLogMaskingConfig
+    {
+        // "Mask", or "Full" to leave everything but passwords and tokens as it
+        // is. Anything else is read as "Mask".
+        public string Level { get; set; } = "Mask";
+        // Card numbers, individual numbers, mail addresses, telephone numbers.
+        public bool UseStandardRules { get; set; } = true;
+        public NetLogMaskRuleConfig[] Rules { get; set; } = [];
+    }
+
+    internal class NetLogMaskRuleConfig
+    {
+        // Wildcards (* and ?), or "regex:" followed by a regular expression.
+        // Case is ignored either way.
+        public string Pattern { get; set; } = "";
+        // "Part" masks what matched. "Whole", for a wildcard only, masks the
+        // whole text when all of it matches.
+        public string Scope { get; set; } = "Part";
     }
 
     // Handing the log to the collector. The counterpart of NetLogFileConfig:

@@ -31,12 +31,14 @@ namespace BrowserGuard.UploadFileBridge
             string source,
             string url,
             DateTime now,
-            Logger? logger = null)
+            Logger? logger = null,
+            Func<string, string>? mask = null)
         {
-            var failure = Attempt(config, source, url, now, logger);
+            Action<string> log = text => logger?.Log(mask is null ? text : mask(text));
+            var failure = Attempt(config, source, url, now, log);
             if (failure is not null)
             {
-                logger?.Log($"UploadFileBridge: no copy kept of {source}: {failure}");
+                log($"UploadFileBridge: no copy kept of {source}: {failure}");
             }
             return failure;
         }
@@ -46,7 +48,7 @@ namespace BrowserGuard.UploadFileBridge
             string source,
             string url,
             DateTime now,
-            Logger? logger)
+            Action<string> log)
         {
             if (!config.Enabled)
             {
@@ -63,7 +65,7 @@ namespace BrowserGuard.UploadFileBridge
 
             // Where it was going and what it is called are settled first: they
             // are a look at two strings, where the size is a look at the file.
-            var refusal = AllowedUrl(config, url, logger)
+            var refusal = AllowedUrl(config, url, log)
                 ?? AllowedExtension(config, source)
                 ?? WithinSizeLimit(config, source);
             if (refusal is not null)
@@ -86,7 +88,7 @@ namespace BrowserGuard.UploadFileBridge
             try
             {
                 var copied = CopyWithoutOverwriting(source, destination);
-                logger?.Log($"UploadFileBridge: copied {source} to {copied}");
+                log($"UploadFileBridge: copied {source} to {copied}");
                 return null;
             }
             catch (Exception ex)
@@ -98,13 +100,13 @@ namespace BrowserGuard.UploadFileBridge
         // Read like the extension lists, and matched as regular expressions the
         // way UploadGuard matches its paths.
         private static string? AllowedUrl(
-            UploadFileBridgeConfig config, string url, Logger? logger)
+            UploadFileBridgeConfig config, string url, Action<string> log)
         {
-            if (Matches(url, config.BlockedUrls, "blocked URL", logger))
+            if (Matches(url, config.BlockedUrls, "blocked URL", log))
             {
                 return $"uploads to {url} are not kept";
             }
-            if (config.AllowedUrls.Length > 0 && !Matches(url, config.AllowedUrls, "allowed URL", logger))
+            if (config.AllowedUrls.Length > 0 && !Matches(url, config.AllowedUrls, "allowed URL", log))
             {
                 return $"uploads to {url} are not among those kept";
             }
@@ -115,7 +117,7 @@ namespace BrowserGuard.UploadFileBridge
         // silently turn the whole list into "match everything" or "match
         // nothing". The timeout is there so that a pattern that backtracks for
         // ever cannot hold the host up.
-        private static bool Matches(string url, string[] patterns, string list, Logger? logger)
+        private static bool Matches(string url, string[] patterns, string list, Action<string> log)
         {
             foreach (var pattern in patterns)
             {
@@ -123,13 +125,13 @@ namespace BrowserGuard.UploadFileBridge
                 {
                     if (Regex.IsMatch(url, pattern, RegexOptions.IgnoreCase, MatchTimeout))
                     {
-                        logger?.Log($"UploadFileBridge: {url} matched the {list} pattern {pattern}");
+                        log($"UploadFileBridge: {url} matched the {list} pattern {pattern}");
                         return true;
                     }
                 }
                 catch (Exception ex) when (ex is ArgumentException or RegexMatchTimeoutException)
                 {
-                    logger?.Log($"UploadFileBridge: ignoring the {list} pattern {pattern}: {ex.Message}");
+                    log($"UploadFileBridge: ignoring the {list} pattern {pattern}: {ex.Message}");
                 }
             }
             return false;

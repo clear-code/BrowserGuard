@@ -59,8 +59,11 @@ namespace BrowserGuard.Host.Handlers
             }
 
             var now = DateTime.Now;
+            // The diagnostic log names the file and the URL too, so it is
+            // masked as the entries are.
+            var masker = new NetLogMasker(config.Value.NetLogger?.Masking, logger);
             var failure = FileBridge.Copy(
-                config.Value.UploadFileBridge, upload.File, upload.Url, now, logger);
+                config.Value.UploadFileBridge, upload.File, upload.Url, now, logger, masker.Apply);
             if (failure is not null)
             {
                 RecordFailure(upload, failure, now);

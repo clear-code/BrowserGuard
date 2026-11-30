@@ -23,6 +23,7 @@ namespace BrowserGuard.NetLogger
 
         private NetLogFileWriter? file;
         private NetLogSender? sender;
+        private NetLogMasker? masker;
         private bool resolved;
 
         internal NetLogRecorder(Func<NetLoggerConfig> readConfig, Logger? logger = null)
@@ -43,7 +44,7 @@ namespace BrowserGuard.NetLogger
 
             // Checked once here, so that both destinations are handed the same
             // single line and a bad entry is refused before either sees it.
-            var rejection = NetLogEntry.Compact(entry, out var line);
+            var rejection = NetLogEntry.Compact(entry, out var line, masker);
             if (rejection is not null)
             {
                 return rejection;
@@ -73,6 +74,8 @@ namespace BrowserGuard.NetLogger
                 logger?.Log("Command: log entry, but logging is disabled");
                 return;
             }
+
+            masker = new NetLogMasker(config.Masking, logger);
 
             if (config.LocalFile.Enabled)
             {

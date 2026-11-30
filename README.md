@@ -299,6 +299,38 @@ SetupOutput\ChronosBrowserGuardSetup-<バージョン>.exe /VERYSILENT /TASKS="e
 
 各機能の有効・無効はこのファイルで切り替えます。初期状態ではすべて無効です。
 
+### 監査ログの機密情報の保護 (`NetLogger.Masking`)
+
+監査ログの機密情報は、ファイルへの保存、収集サーバーへの送信、未送信分の保管の**前**に`***` へ置き換えます。
+
+```json
+"Masking": {
+  "Level": "Mask",
+  "UseStandardRules": true,
+  "Rules": [
+    { "Pattern": "regex:EX-[0-9]{6}" },
+    { "Pattern": "regex:(?<=[?&](code|sig)=)[^&#]+" },
+    { "Pattern": "*社外秘*", "Scope": "Whole" }
+  ]
+}
+```
+
+| キー | 内容 |
+| --- | --- |
+| `Level` | `Mask` (既定) はすべての規則を適用。`Full` は `password=`、`token=`、`Authorization:`、`Bearer`、URL の `user:password@` などの値だけを置き換える。不正な値は `Mask` として扱う |
+| `UseStandardRules` | 標準の規則 (カード番号、マイナンバー、メールアドレス、電話番号) を使うか。既定は `true` |
+| `Rules` | 追加の規則。`Pattern` はワイルドカード (`*`、`?`) か `regex:<正規表現>` (大文字小文字は区別しない)。`Scope` は `Part` (既定) か、ワイルドカードのときだけ使える `Whole` (全体が一致したら全体を置き換える) |
+
+- 対象は `operation`、`timestamp` と、ホストが付ける `host`、`user`、`user_displayName`、`session` を除くすべての文字列です。
+  UploadFileBridge が診断ログ (`BrowserGuard.log`) に書くファイル名と URL にも適用します。
+- `%40` のようにパーセントエンコードされた値も、デコードして検査します。一致した部分だけを特定できない場合は、その文字列全体を置き換えます。
+- `Masking` を省略すると `Mask` になります。**既存の設定のままバージョンアップした場合も置き換えが始まります。**
+- 正規表現が不正な場合や、照合が時間切れになった場合は、記録を漏らさないように文字列全体を `***` にします。
+- 8192 文字を超える文字列は切り詰め、末尾を `***` にします。`Level` が `Full` でも同じです。
+- `code=` や `sig=` のように名前から秘密と分からない値は置き換えません。必要なら上の例のように規則を追加してください。
+- 置き換える前の値は残らないため、元に戻せません。すでに書かれたログと、未送信で保管済みの分 (`NetLogPending.jsonl`) には適用されません。
+- UploadFileBridge が保存するファイルの名前と内容には適用されません。
+
 ## ドキュメント
 
 | ファイル | 内容 |
