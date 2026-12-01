@@ -65,6 +65,7 @@ function upload(files, type = 'sub_frame') {
 
 beforeEach(() => {
   asked.length = 0;
+  UploadGuard.configLoaded = true;
   configure();
 });
 

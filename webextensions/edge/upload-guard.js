@@ -20,12 +20,17 @@ const REASON_MESSAGES = {
     blockedExtension: 'uploadGuardReasonBlockedExtension',
     pathNotAllowed: 'uploadGuardReasonPathNotAllowed',
     extensionNotAllowed: 'uploadGuardReasonExtensionNotAllowed',
+    configNotLoaded: 'uploadGuardReasonConfigNotLoaded',
 };
 import { readArray, readBoolean } from './config-value.js';
 
 export const UploadGuard = {
     // onBeforeRequest is blocking, so cache the config for synchronous access.
     enabled: true,
+    // The request that wakes an unloaded worker is handed over before the config
+    // can arrive, and a blocking listener cannot wait for it. Uploads are refused
+    // until then, because the rules are still empty and would let anything past.
+    configLoaded: false,
     blockedExtensions: [],
     allowedExtensions: [],
     allowedPatterns: [],
@@ -34,6 +39,7 @@ export const UploadGuard = {
     async init () {
         const config = await loadConfig();
         this.applyConfig(config?.UploadGuard);
+        this.configLoaded = true;
     },
 
     // Separated from init so that it can be exercised without the browser.
@@ -119,7 +125,8 @@ export const UploadGuard = {
             if (!part.file) {
                 continue;
             }
-            const reason = this.getBlockReason(part.file);
+            const reason = this.configLoaded ?
+                this.getBlockReason(part.file) : 'configNotLoaded';
             if (reason) {
                 // Not awaited: this listener is blocking and has to answer at
                 // once. net-logger records nothing unless it is turned on.

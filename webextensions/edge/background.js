@@ -15,6 +15,7 @@ import { NetLogger } from './net-logger.js';
 import { SettingPageFilter } from './setting-page-filter.js';
 import { UsageTimeLimit } from './usage-time-limit.js';
 import { TabCountLimit } from './tab-count-limit.js';
+import { KeepAlive } from './keep-alive.js';
 
 // The URL prefixes come from the config, so register without a filter and
 // decide inside the handler instead.
@@ -24,6 +25,7 @@ chrome.webNavigation.onCommitted.addListener(
 );
 
 UploadGuard.init();
+KeepAlive.init();
 
 chrome.webRequest.onBeforeRequest.addListener(
   UploadPipeline.onBeforeRequest.bind(UploadPipeline),
@@ -36,7 +38,7 @@ chrome.runtime.onStartup.addListener(() => {
   UsageTimeLimit.onStartup();
 });
 
-// The service worker is unloaded when idle, so the limits are re-evaluated
+// The service worker can still be unloaded, so the limits are re-evaluated
 // from stored state on an alarm rather than from a timer held in memory.
 UsageTimeLimit.init();
 

@@ -12,6 +12,7 @@
 	"uploadGuardReasonBlockedExtension": { "message": "禁止された拡張子です" },
 	"uploadGuardReasonPathNotAllowed": { "message": "アップロードが許可されていない場所のファイルです" },
 	"uploadGuardReasonExtensionNotAllowed": { "message": "許可された拡張子ではありません" },
+	"uploadGuardReasonConfigNotLoaded": { "message": "設定を読み込んでいます。しばらく待ってからもう一度お試しください" },
 	"settingPageFilterBlockedMessage": {
 		"message": "アクセスがブロックされました:\n$URL$\n\n拡張機能のポリシーにより、このページは表示できません。",
 		"placeholders": {

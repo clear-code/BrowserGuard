@@ -79,7 +79,10 @@ function upload(path, type = 'sub_frame') {
 
 const DOCUMENTS = '^C:\\\\Users\\\\[^\\\\]+\\\\Documents\\\\';
 
-beforeEach(() => configure({}));
+beforeEach(() => {
+  UploadGuard.configLoaded = true;
+  configure({});
+});
 
 describe('getBlockReason', () => {
   it('allows a file when nothing is configured', () => {
@@ -243,6 +246,35 @@ describe('onBeforeRequest', () => {
     });
 
     assert.deepEqual(response, { cancel: true });
+  });
+});
+
+describe('before the config is loaded', () => {
+  it('refuses a file until init has finished', async () => {
+    UploadGuard.configLoaded = false;
+
+    const loading = UploadGuard.init();
+
+    assert.deepEqual(upload('C:\\a\\early.pdf'), { cancel: true });
+    assert.ok(upload('C:\\a\\early.pdf', 'main_frame').redirectUrl);
+
+    await loading;
+    assert.deepEqual(upload('C:\\a\\early.pdf'), {});
+    const entry = await waitForReport(e => e.name === 'C:\\a\\early.pdf');
+    assert.equal(entry.reason, 'configNotLoaded');
+  });
+
+  it('lets a request without a file through', () => {
+    UploadGuard.configLoaded = false;
+
+    assert.deepEqual(UploadGuard.onBeforeRequest({
+      type: 'xmlhttprequest',
+      requestBody: { raw: [{ bytes: new ArrayBuffer(4) }] },
+    }), {});
+  });
+
+  it('says to try again', () => {
+    assert.ok(UploadGuard.blockedMessage('a.pdf', 'configNotLoaded').includes('もう一度'));
   });
 });
 
