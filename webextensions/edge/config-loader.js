@@ -12,10 +12,22 @@ import { SERVER_NAME, BROWSER } from './constants.js';
 
 // Fetch the config from the native host. Shared by every module and fetched
 // only once, so the native host process is not spawned repeatedly.
+// A failure is kept only for a while: listeners such as net-logger ask on every
+// request, and each retry spawns the host.
+export const RETRY_INTERVAL_MS = 30000;
+
 let configPromise = null;
+let failedAt = 0;
 
 export function loadConfig() {
-  return configPromise ??= fetchConfig();
+  if (failedAt && Date.now() - failedAt >= RETRY_INTERVAL_MS) {
+    configPromise = null;
+    failedAt = 0;
+  }
+  return configPromise ??= fetchConfig().then(config => {
+    if (!config) failedAt = Date.now();
+    return config;
+  });
 }
 
 async function fetchConfig() {
@@ -23,8 +35,8 @@ async function fetchConfig() {
   try {
     // sendNativeMessage only accepts an object, so the command is wrapped.
     const resp = await chrome.runtime.sendNativeMessage(SERVER_NAME, { message: query });
-    if (!resp) {
-      console.log('Cannot fetch config: empty response');
+    if (!resp?.Config) {
+      console.log('Cannot fetch config', JSON.stringify(resp?.Error ?? 'empty response'));
       return null;
     }
     console.log('Fetch config', JSON.stringify(resp.Config));

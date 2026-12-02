@@ -20,8 +20,7 @@ const REASON_MESSAGES = {
     blockedExtension: 'uploadGuardReasonBlockedExtension',
     pathNotAllowed: 'uploadGuardReasonPathNotAllowed',
     extensionNotAllowed: 'uploadGuardReasonExtensionNotAllowed',
-    configNotLoaded: 'uploadGuardReasonConfigNotLoaded',
-};
+    configNotLoaded: 'uploadGuardReasonConfigNotLoaded',};
 import { readArray, readBoolean } from './config-value.js';
 
 export const UploadGuard = {
@@ -30,14 +29,23 @@ export const UploadGuard = {
     // The request that wakes an unloaded worker is handed over before the config
     // can arrive, and a blocking listener cannot wait for it. Uploads are refused
     // until then, because the rules are still empty and would let anything past.
+    // A config that cannot be fetched lets uploads through, as configured
+    // nothing; the fetch is retried so the rules apply once the host is back.
     configLoaded: false,
+    loadFailed: false,
+    loading: null,
     blockedExtensions: [],
     allowedExtensions: [],
     allowedPatterns: [],
     blockedPatterns: [],
 
-    async init () {
+    init() {
+        return this.loading ??= this.load().finally(() => { this.loading = null; });
+    },
+
+    async load() {
         const config = await loadConfig();
+        this.loadFailed = !config;
         this.applyConfig(config?.UploadGuard);
         this.configLoaded = true;
     },
@@ -114,6 +122,11 @@ export const UploadGuard = {
     },
 
     onBeforeRequest(details) {
+        // Retried on traffic rather than on a timer; config-loader spaces the
+        // retries out so the host is not spawned per request.
+        if (this.loadFailed) {
+            this.init();
+        }
         if (!this.enabled) {
             return {};
         }
