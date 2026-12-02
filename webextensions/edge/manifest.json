@@ -32,5 +32,8 @@
 		"js": ["content.js"],
 		"run_at": "document_start"
 	}],
+	"storage": {
+		"managed_schema": "schema.json"
+	},
 	"default_locale": "ja"
 }

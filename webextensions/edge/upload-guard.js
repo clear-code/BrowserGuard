@@ -20,7 +20,9 @@ const REASON_MESSAGES = {
     blockedExtension: 'uploadGuardReasonBlockedExtension',
     pathNotAllowed: 'uploadGuardReasonPathNotAllowed',
     extensionNotAllowed: 'uploadGuardReasonExtensionNotAllowed',
-    configNotLoaded: 'uploadGuardReasonConfigNotLoaded',};
+    configNotLoaded: 'uploadGuardReasonConfigNotLoaded',
+    configLoadFailed: 'uploadGuardReasonConfigLoadFailed',
+};
 import { readArray, readBoolean } from './config-value.js';
 
 export const UploadGuard = {
@@ -29,10 +31,13 @@ export const UploadGuard = {
     // The request that wakes an unloaded worker is handed over before the config
     // can arrive, and a blocking listener cannot wait for it. Uploads are refused
     // until then, because the rules are still empty and would let anything past.
-    // A config that cannot be fetched lets uploads through, as configured
-    // nothing; the fetch is retried so the rules apply once the host is back.
+    // A config that cannot be fetched lets uploads through unless the
+    // UploadGuardOnConfigLoadFailure policy says Block. That policy comes from
+    // managed storage because the host is exactly what is missing. The fetch is
+    // retried so the rules apply once the host is back.
     configLoaded: false,
     loadFailed: false,
+    blockOnLoadFailure: false,
     loading: null,
     blockedExtensions: [],
     allowedExtensions: [],
@@ -45,9 +50,29 @@ export const UploadGuard = {
 
     async load() {
         const config = await loadConfig();
+        if (!config) {
+            this.blockOnLoadFailure = await this.readBlockOnLoadFailure();
+        }
         this.loadFailed = !config;
         this.applyConfig(config?.UploadGuard);
         this.configLoaded = true;
+    },
+
+    async readBlockOnLoadFailure() {
+        try {
+            const { UploadGuardOnConfigLoadFailure: action } =
+                await chrome.storage.managed.get('UploadGuardOnConfigLoadFailure');
+            return String(action ?? '').trim().toLowerCase() === 'block';
+        } catch (error) {
+            console.error('Cannot read the managed policy', error?.message);
+            return false;
+        }
+    },
+
+    judge(file) {
+        if (!this.configLoaded) return 'configNotLoaded';
+        if (this.loadFailed && this.blockOnLoadFailure) return 'configLoadFailed';
+        return this.getBlockReason(file);
     },
 
     // Separated from init so that it can be exercised without the browser.
@@ -138,8 +163,7 @@ export const UploadGuard = {
             if (!part.file) {
                 continue;
             }
-            const reason = this.configLoaded ?
-                this.getBlockReason(part.file) : 'configNotLoaded';
+            const reason = this.judge(part.file);
             if (reason) {
                 // Not awaited: this listener is blocking and has to answer at
                 // once. net-logger records nothing unless it is turned on.

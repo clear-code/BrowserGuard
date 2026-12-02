@@ -123,6 +123,26 @@ Edge のポリシー `ExtensionSettings` の JSON を操作する処理は、
 ([PolicyCommand.cs](BrowserGuard/SubCommands/Policy/PolicyCommand.cs))。
 インストーラーが拡張機能の強制インストールを登録・解除する際に、これを呼び出します。
 
+### 設定を読み込めないときのアップロード (`UploadGuardOnConfigLoadFailure`)
+
+ホストから設定を取得できないときにアップロードを許可するかどうかは、
+`BrowserGuard.json` ではなく拡張機能のポリシーで指定します。
+設定を取得できない状況でも読めるよう、ホストを介さない場所に置いています。
+
+| 値 | 動作 |
+| --- | --- |
+| `Allow` (既定) | 許可する |
+| `Block` | ブロックし、管理者への連絡を促すダイアログを出す |
+
+```
+HKLM\SOFTWARE\Policies\Microsoft\Edge\3rdparty\extensions\<拡張機能 ID>\policy
+    UploadGuardOnConfigLoadFailure (REG_SZ) = Block
+```
+
+どちらの場合も、設定の取得は 30 秒以上の間隔で再試行します。
+取得できた時点から `UploadGuard` のルールで判定します。
+スキーマは [schema.json](webextensions/edge/schema.json) です。
+
 ### 監査ログの機密情報の保護 (`NetLogger.Masking`)
 
 監査ログの機密情報は、ファイルへの保存、収集サーバーへの送信、未送信分の保管の**前**に`***` へ置き換えます。

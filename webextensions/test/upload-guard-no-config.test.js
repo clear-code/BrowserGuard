@@ -19,6 +19,8 @@ mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-07T12:00:00') });
 // An error response carries no config, which counts as a failure too.
 let hostResponse = { Success: false, Error: 'broken config' };
 let configRequests = 0;
+let managedPolicy = {};
+const warnings = [];
 
 globalThis.chrome = {
   i18n,
@@ -28,6 +30,9 @@ globalThis.chrome = {
         configRequests++;
         return Promise.resolve(hostResponse);
       }
+      if (payload?.message?.startsWith('W ')) {
+        warnings.push(payload.message.slice(2));
+      }
       return Promise.resolve({});
     },
     connectNative: () => ({
@@ -35,6 +40,11 @@ globalThis.chrome = {
       onMessage: { addListener: () => {} },
       postMessage: () => {},
     }),
+  },
+  storage: {
+    managed: {
+      get: key => Promise.resolve(key in managedPolicy ? { [key]: managedPolicy[key] } : {}),
+    },
   },
 };
 
@@ -50,24 +60,48 @@ function upload(path) {
   });
 }
 
-it('lets uploads through while the host is unreachable, and applies the rules once it answers', async () => {
+async function retry() {
+  mock.timers.tick(RETRY_INTERVAL_MS);
+  upload('C:\\a\\trigger.txt');
+  await UploadGuard.loading;
+}
+
+// The steps share the singletons, so they run in order and build on each other.
+
+it('refuses uploads while the host is unreachable when the policy says Block', async () => {
+  managedPolicy = { UploadGuardOnConfigLoadFailure: 'Block' };
   await UploadGuard.init();
 
-  assert.deepEqual(upload('C:\\a\\setup.exe'), {});
+  assert.deepEqual(upload('C:\\a\\notes.txt'), { cancel: true });
+  assert.ok(warnings.at(-1).includes('管理者に連絡'));
+});
+
+it('keeps the failure for a while, so the host is not spawned per request', async () => {
+  upload('C:\\a\\notes.txt');
   await UploadGuard.loading;
 
-  // The failure is kept for a while, so the host is not spawned per request.
   assert.equal(configRequests, 1);
+});
 
-  hostResponse = { Success: true, Config: { UploadGuard: { BlockedExtensions: ['.exe'] } } };
-  mock.timers.tick(RETRY_INTERVAL_MS);
-
-  // The request that triggers the retry is judged before the answer arrives.
-  assert.deepEqual(upload('C:\\a\\setup.exe'), {});
-  await UploadGuard.loading;
+it('lets uploads through while the host is unreachable by default', async () => {
+  managedPolicy = {};
+  await retry();
 
   assert.equal(configRequests, 2);
+  assert.deepEqual(upload('C:\\a\\setup.exe'), {});
+});
+
+it('ignores the case of the policy value', async () => {
+  managedPolicy = { UploadGuardOnConfigLoadFailure: ' block ' };
+  await retry();
+
+  assert.deepEqual(upload('C:\\a\\notes.txt'), { cancel: true });
+});
+
+it('applies the rules once the host answers, whatever the policy says', async () => {
+  hostResponse = { Success: true, Config: { UploadGuard: { BlockedExtensions: ['.exe'] } } };
+  await retry();
+
   assert.deepEqual(upload('C:\\a\\notes.txt'), {});
   assert.deepEqual(upload('C:\\a\\setup.exe'), { cancel: true });
 });
-

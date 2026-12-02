@@ -1,0 +1,11 @@
+{
+	"type": "object",
+	"properties": {
+		"UploadGuardOnConfigLoadFailure": {
+			"title": "Upload guard: action when the config cannot be fetched",
+			"description": "Allow (default) lets uploads through while the native host cannot provide the config. Block refuses them.",
+			"type": "string",
+			"enum": ["Allow", "Block"]
+		}
+	}
+}

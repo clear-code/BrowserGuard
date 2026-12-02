@@ -171,6 +171,7 @@ function Copy-ExtensionFile([string]$Destination) {
     New-Item -ItemType Directory -Path $Destination -Force | Out-Null
 
     Copy-Item (Join-Path $EdgeDir 'manifest.json') -Destination $Destination
+    Copy-Item (Join-Path $EdgeDir 'schema.json')   -Destination $Destination
     Copy-Item (Join-Path $EdgeDir 'misc')     -Destination $Destination -Recurse
     Copy-Item (Join-Path $EdgeDir '_locales') -Destination $Destination -Recurse
     Get-ChildItem -Path $EdgeDir -File -Include '*.js', '*.html' -Recurse -Depth 0 |
